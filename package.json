@@ -1,0 +1,10 @@
+{
+  "name": "galaxy-onfire2-reforged",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Galaxy on Fire 2: Reforged 3D — a zero-dependency WebGL2 browser space action RPG",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node tests/smoke.cjs"
+  }
+}

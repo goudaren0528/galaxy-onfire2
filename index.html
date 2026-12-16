@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>浴火银河 2 · 星火重燃 — Galaxy on Fire 2 Reforged</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23050811'/%3E%3Cpath d='M32 6 42 28 58 40 40 42 32 58 24 42 6 40 22 28z' fill='%23ffd47a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="mode-title">
+<canvas id="gl"></canvas>
+<canvas id="game"></canvas>
+<canvas id="hudfx"></canvas>
+
+<!-- ============================== HUD ============================== -->
+<div id="hud" class="hidden">
+  <!-- top-left: pilot + vitals -->
+  <section class="hud-tl">
+    <div class="pilot-card panel-cut">
+      <div class="rank-badge" id="hud-rank-badge">1</div>
+      <div class="pilot-info">
+        <div class="pilot-line"><span class="pilot-name" id="hud-rankname">见习飞行员</span><span class="pilot-lv" id="hud-rank">LV.1</span></div>
+        <div class="xp-bar"><div class="xp-fill" id="hud-xp-fill"></div></div>
+        <div class="pilot-sub"><span id="hud-ship-line">凯尔·沃克 · 凤凰号</span><span id="hud-xp-text">0 / 220 XP</span></div>
+      </div>
+    </div>
+    <div class="vitals panel-cut">
+      <div class="vital-row">
+        <span class="vital-ico shield">⬡</span>
+        <div class="vital-main">
+          <div class="vital-label"><span>护盾 SHIELD</span><b id="hud-shield-text">150 / 150</b></div>
+          <div class="bar shield-bar"><div class="bar-fill" id="hud-shield-fill"></div></div>
+        </div>
+      </div>
+      <div class="vital-row">
+        <span class="vital-ico hull">✦</span>
+        <div class="vital-main">
+          <div class="vital-label"><span>装甲 HULL</span><b id="hud-hull-text">230 / 230</b></div>
+          <div class="bar hull-bar"><div class="bar-fill" id="hud-hull-fill"></div></div>
+        </div>
+      </div>
+      <div class="vital-foot">
+        <span class="credits-tag"><i>◈</i> <b id="hud-credits">4,000</b> CR</span>
+        <span class="hud-mins">自动存档 <i class="save-dot"></i></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- top-center: objective + boss -->
+  <section class="hud-top">
+    <div class="objective-card panel-cut" id="obj-card">
+      <div class="obj-kicker" id="obj-kicker">序章 · 灰烬余晖</div>
+      <div class="obj-main">
+        <span class="obj-diamond">◆</span>
+        <span class="obj-label" id="obj-label">击退虚空掠袭者</span>
+        <span class="obj-progress" id="obj-progress">0 / 4</span>
+      </div>
+      <div class="obj-hint" id="obj-hint"></div>
+    </div>
+    <div class="boss-bar panel-cut hidden" id="boss-bar">
+      <div class="boss-head">
+        <span class="boss-kicker" id="boss-kicker">WARNING // 巨型跃迁信号</span>
+        <span class="boss-phases" id="boss-phases"></span>
+      </div>
+      <div class="boss-name-row"><span class="boss-name" id="boss-name">血斧</span><span class="boss-title" id="boss-title">赤狼头目</span><span class="boss-hp-text" id="boss-hp-text"></span></div>
+      <div class="boss-track shield"><div class="boss-fill shield" id="boss-shield-fill"></div></div>
+      <div class="boss-track hp"><div class="boss-fill hp" id="boss-hp-fill"></div></div>
+    </div>
+  </section>
+
+  <!-- top-right: sector + radar -->
+  <section class="hud-tr">
+    <div class="sector-chip panel-cut">
+      <div class="sc-left">
+        <div class="sc-en" id="hud-system-en">CINDER BELT</div>
+        <div class="sc-name" id="hud-system">灰烬带</div>
+      </div>
+      <div class="sc-right">
+        <div class="sc-danger" id="hud-danger">★☆☆☆☆</div>
+        <div class="sc-faction" id="hud-faction">边陲自治领</div>
+      </div>
+    </div>
+    <div class="radar-wrap panel-cut">
+      <canvas id="radar" width="220" height="220"></canvas>
+      <div class="radar-label tl">RADAR · 2.0km</div>
+      <div class="radar-label br" id="radar-contacts">0 接触</div>
+    </div>
+  </section>
+
+  <!-- bottom-left: skills + cargo -->
+  <section class="hud-bl">
+    <div class="skill-row">
+      <div class="skill panel-cut" id="sk-pulse">
+        <div class="sk-key">SPACE</div>
+        <div class="sk-ico">◎</div>
+        <div class="sk-name">相位脉冲</div>
+        <div class="sk-cd" id="pulse-cd">就绪</div>
+      </div>
+      <div class="skill panel-cut" id="sk-boost">
+        <div class="sk-key">SHIFT</div>
+        <div class="sk-ico">»</div>
+        <div class="sk-name">加力引擎</div>
+        <div class="mini-bar"><div class="mini-fill" id="boost-fill"></div></div>
+        <div class="sk-cd" id="boost-pct">100%</div>
+      </div>
+      <div class="skill panel-cut" id="sk-dodge">
+        <div class="sk-key">C</div>
+        <div class="sk-ico">⟫</div>
+        <div class="sk-name">闪避机动</div>
+        <div class="sk-cd" id="dodge-cd">就绪</div>
+      </div>
+      <div class="skill panel-cut" id="sk-missile">
+        <div class="sk-key">右键</div>
+        <div class="sk-ico">➤</div>
+        <div class="sk-name">追踪导弹</div>
+        <div class="sk-cd" id="missile-count">×6</div>
+      </div>
+      <div class="skill panel-cut" id="sk-repair">
+        <div class="sk-key">R</div>
+        <div class="sk-ico">✚</div>
+        <div class="sk-name">维修套件</div>
+        <div class="sk-cd" id="repair-count">×1</div>
+      </div>
+    </div>
+    <div class="cargo-row panel-cut">
+      <span class="cargo-tag">货舱 <b id="hud-cargo">0 / 40</b></span>
+      <span class="sep"></span>
+      <span class="speed-tag">航速 <b id="hud-speed">0</b> m/s</span>
+      <span class="sep"></span>
+      <span class="wp-tag" id="hud-weapon-mini">脉冲连射炮</span>
+      <span class="sep"></span>
+      <span class="wing-tag" id="hud-wingmen">僚机 0/2</span>
+    </div>
+  </section>
+
+  <!-- bottom-right: weapon console -->
+  <section class="hud-br">
+    <div class="weapon-console panel-cut">
+      <div class="wc-head">
+        <div class="wc-titles"><span class="wc-name" id="wc-name">脉冲连射炮</span><span class="wc-en" id="wc-en">PULSE REPEATER</span></div>
+        <span class="wc-heat-text" id="wc-heat-text">热量 0%</span>
+      </div>
+      <div class="heat-bar"><div class="heat-fill" id="wc-heat-fill"></div><div class="heat-ticks"></div></div>
+      <div class="wc-slots" id="wc-slots"></div>
+    </div>
+  </section>
+
+  <div id="combo" class="combo hidden"><span class="combo-label">连杀</span><b id="combo-n">×3</b><div class="combo-bar"><i id="combo-fill"></i></div></div>
+  <div id="prompt" class="prompt hidden"><kbd>E</kbd><span id="prompt-text"></span></div>
+  <div id="feed" class="feed"></div>
+  <div id="banner" class="banner hidden">
+    <div class="bn-line"></div>
+    <div class="bn-kicker" id="bn-kicker"></div>
+    <div class="bn-title" id="bn-title"></div>
+    <div class="bn-sub" id="bn-sub"></div>
+    <div class="bn-line"></div>
+  </div>
+</div>
+
+<!-- ============================ DIALOGUE ============================ -->
+<div id="dialogue" class="overlay hidden">
+  <div class="dlg-box panel-cut">
+    <div class="dlg-avatar" id="dlg-avatar"><span id="dlg-mark">E</span></div>
+    <div class="dlg-main">
+      <div class="dlg-who"><span class="dlg-name" id="dlg-name">艾薇</span><span class="dlg-role" id="dlg-role">舰载 AI · EVI</span></div>
+      <div class="dlg-text" id="dlg-text"></div>
+      <div class="dlg-foot"><span class="dlg-count" id="dlg-count">1 / 3</span><span class="dlg-next" id="dlg-next">点击或按 空格 继续 ▸</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== TITLE ============================== -->
+<div id="title" class="screen">
+  <header class="title-top">
+    <span class="tt-brand"><i>◆</i> HELIOS DYNAMICS <em>//</em> 深空航行终端 <em>//</em> MK-II</span>
+    <span class="tt-net"><i class="live-dot"></i> 星网链路在线 · SECTOR 07</span>
+  </header>
+  <main class="title-left">
+    <div class="title-kicker"><span>GALAXY ON FIRE 2</span> — REFORGED EDITION</div>
+    <h1 class="title-logo">
+      <span class="logo-main">浴火银河 <b>2</b></span>
+      <span class="logo-sub">星火重燃 <i>·</i> HD 重制版</span>
+    </h1>
+    <p class="title-tag">永夜降临之前，做那颗点燃星域的火种。</p>
+    <p class="title-desc">真 3D WebGL2 太空动作 RPG：驾驶凤凰号穿越十二片星域，浴血空战、跑商倒卖、深空采矿、悬赏合同、雇佣僚机、动态商情、限时求救事件、七大章节与虚空君主决战。高精度程序化 3D 战舰与天穹、HDR 泛光胶片渲染、弹道拖尾与命中顿帧、实时合成配乐，全部装进一个网页。</p>
+    <nav class="title-menu">
+      <button class="menu-btn primary" id="btn-continue"><span class="mb-main">继续航行</span><span class="mb-sub">CONTINUE</span></button>
+      <button class="menu-btn" id="btn-new"><span class="mb-main">新的远征</span><span class="mb-sub">NEW EXPEDITION</span></button>
+      <button class="menu-btn" id="btn-howto"><span class="mb-main">操作说明</span><span class="mb-sub">CONTROLS</span></button>
+    </nav>
+    <div class="title-save" id="title-save"></div>
+  </main>
+  <footer class="title-foot">
+    <span>v3.0 · WebGL2 真 3D · HDR 泛光 · 零依赖 · 自动存档</span>
+    <span class="tf-keys"><kbd>WASD</kbd> 推进 <kbd>鼠标</kbd> 瞄准 <kbd>左键</kbd> 主炮 <kbd>右键</kbd> 导弹 <kbd>Space</kbd> 脉冲 <kbd>C</kbd> 闪避 <kbd>Tab</kbd> 星图</span>
+  </footer>
+</div>
+
+<!-- ============================= STATION ============================= -->
+<div id="station" class="overlay hidden">
+  <div class="station-shell">
+    <header class="station-head">
+      <div class="sh-left">
+        <div class="sh-kicker">DOCKED <em>//</em> 已停靠 · <span id="st-system">灰烬带 · 曙光港</span></div>
+        <h2><span id="st-name">曙光港</span><span class="st-en" id="st-en">DAWN HARBOR</span></h2>
+        <p id="st-desc"></p>
+      </div>
+      <div class="sh-right">
+        <div class="wallet"><span>可用信用点</span><b><i>◈</i> <span id="st-credits">4,000</span></b></div>
+        <button class="btn btn-primary" id="btn-undock">解除停靠 <kbd>E</kbd></button>
+      </div>
+    </header>
+    <nav class="station-tabs" id="station-tabs">
+      <button data-tab="dockyard"><span class="tab-ico">⬢</span> 船坞 <small>DOCKYARD</small></button>
+      <button data-tab="armory"><span class="tab-ico">✦</span> 军械库 <small>ARMORY</small></button>
+      <button data-tab="market"><span class="tab-ico">◈</span> 市场 <small>MARKET</small></button>
+      <button data-tab="contracts"><span class="tab-ico">✉</span> 合同 <small>CONTRACTS</small><span class="tab-badge hidden" id="tab-contract-badge">0</span></button>
+      <button data-tab="crew"><span class="tab-ico">☊</span> 佣兵 <small>CREW</small><span class="tab-badge hidden" id="tab-crew-badge">0</span></button>
+      <button data-tab="medals"><span class="tab-ico">❖</span> 勋章 <small>MEDALS</small><span class="tab-badge" id="tab-medal-badge">0/0</span></button>
+    </nav>
+    <div class="station-body" id="st-content"></div>
+    <div class="station-msg" id="st-msg"></div>
+  </div>
+</div>
+
+<!-- =============================== MAP =============================== -->
+<div id="map" class="overlay hidden">
+  <div class="map-shell">
+    <header class="map-head">
+      <div>
+        <div class="sh-kicker">GALACTIC CHART <em>//</em> 星图导航</div>
+        <h2>星域航图 <span class="st-en">SECTOR MAP</span></h2>
+      </div>
+      <div class="sh-right">
+        <div class="wallet"><span>可用信用点</span><b><i>◈</i> <span id="map-credits">4,000</span></b></div>
+        <button class="btn" id="btn-map-close">关闭星图 <kbd>Tab</kbd></button>
+      </div>
+    </header>
+    <div class="map-body">
+      <div class="map-canvas-wrap"><svg id="map-svg" viewBox="0 0 1000 680" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <aside class="map-side" id="map-side"></aside>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== PAUSE ============================== -->
+<div id="pause" class="overlay hidden">
+  <div class="pause-card panel-cut">
+    <div class="pause-head">
+      <div>
+        <div class="sh-kicker">PAUSED <em>//</em> 航行暂停</div>
+        <h2>舰桥待命</h2>
+      </div>
+      <button class="btn btn-primary" id="btn-resume">继续航行 <kbd>Esc</kbd></button>
+    </div>
+    <div class="pause-stats" id="pause-stats"></div>
+    <div class="pause-grid">
+      <section class="pause-sec">
+        <h3>音频 <small>AUDIO</small></h3>
+        <div class="audio-ctl">
+          <button class="btn btn-small" id="pause-mute">静音：关</button>
+          <label>音乐 <input type="range" id="music-vol" min="0" max="1" step="0.01"><span id="music-vol-val">50%</span></label>
+          <label>音效 <input type="range" id="sfx-vol" min="0" max="1" step="0.01"><span id="sfx-vol-val">72%</span></label>
+        </div>
+        <div class="pause-actions">
+          <button class="btn" id="btn-pause-controls">操作说明</button>
+          <button class="btn btn-ghost" id="btn-pause-title">保存并返回标题</button>
+        </div>
+        <p class="pause-note">进度每 20 秒自动保存，停靠与跃迁时也会保存。</p>
+      </section>
+      <section class="pause-sec">
+        <h3>航行要诀 <small>FIELD NOTES</small></h3>
+        <ul class="tips">
+          <li><b>贴近或拉开：</b>等离子风暴与星爆霰弹擅长近战，轨道长矛与虹光棱镜适合中远距离。</li>
+          <li><b>相位脉冲：</b>按 Space 清除 280m 内的敌方弹幕，并把靠近的敌舰震开。</li>
+          <li><b>护盾回充：</b>3 秒未受击后护盾自动恢复；装甲只能靠空间站整备或拾取修复包。</li>
+          <li><b>贸易路线：</b>市场中「最佳销路」会标出其他星域的价差，产地买入、热销地卖出。</li>
+          <li><b>合同货物：</b>货运/采购合同所需货物会被预留，不能提前卖掉。</li>
+          <li><b>动态商情：</b>各空间站库存独立保存，买得越多库存越少、价格越高；低买高卖要趁早。</li>
+          <li><b>佣兵与勋章：</b>停靠后在佣兵页雇佣僚机助战；完成击杀、贸易、探索与主线目标可解锁勋章并获得额外奖励。</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ============================= CONTROLS ============================= -->
+<div id="controls" class="overlay hidden">
+  <div class="controls-card panel-cut">
+    <div class="pause-head">
+      <div>
+        <div class="sh-kicker">FLIGHT MANUAL <em>//</em> 操作说明</div>
+        <h2>飞行员速成手册</h2>
+      </div>
+      <button class="btn btn-primary" id="btn-controls-close">明白了 <kbd>Esc</kbd></button>
+    </div>
+    <div class="controls-grid">
+      <div class="ctl"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>推进飞船（方向键同样可用）</span></div>
+      <div class="ctl"><kbd>鼠标</kbd><span>瞄准方向 · 炮塔自动指向准星</span></div>
+      <div class="ctl"><kbd>左键</kbd><span>发射主武器（按住连射）</span></div>
+      <div class="ctl"><kbd>右键</kbd><span>发射追踪导弹（自动锁定目标）</span></div>
+      <div class="ctl"><kbd>Space</kbd><span>相位脉冲：清除附近弹幕并震退敌舰</span></div>
+      <div class="ctl"><kbd>R</kbd><span>维修套件：立即修复 35% 装甲并回充护盾</span></div>
+      <div class="ctl"><kbd>Shift</kbd><span>加力引擎：短时高速推进</span>
+      <div class="ctl"><kbd>C</kbd><span>闪避机动：消耗加力能量短距冲刺并获得短暂无敌</span></div></div>
+      <div class="ctl"><kbd>E</kbd><span>停靠空间站 / 与信标·星门互动</span></div>
+      <div class="ctl"><kbd>Tab</kbd><kbd>M</kbd><span>打开星图，选择星域跃迁</span></div>
+      <div class="ctl"><kbd>1</kbd>–<kbd>4</kbd><kbd>X</kbd><span>切换已拥有的主武器（滚轮也可）</span></div>
+      <div class="ctl"><kbd>Esc</kbd><span>暂停 / 关闭菜单</span></div>
+    </div>
+    <div class="controls-cols">
+      <div>
+        <h3>怎么变强</h3>
+        <p>完成任务与击落敌舰获得信用点和经验。停靠后在<b>船坞</b>购买新战舰、在<b>军械库</b>升级模块与主武器、在<b>市场</b>低买高卖、在<b>合同</b>板接取悬赏/货运/采购。每升一级全属性还会额外提升。</p>
+      </div>
+      <div>
+        <h3>采矿与掉落</h3>
+        <p>用主炮击碎小行星即可掉落矿石，紫色晶体小行星会掉落稀有资源或古代遗物。敌舰被击毁后也可能掉落违禁品、修复包与稀有商品——靠近即可自动拾取。留意限时求救信号，击退劫掠者可获得额外赏金与补给货箱。</p>
+      </div>
+      <div>
+        <h3>战斗节奏</h3>
+        <p>注意武器热量条，过热会强制冷却。护盾击穿后装甲受损，按 R 使用维修套件可在战斗中续命；装甲归零会被紧急逃生舱送回最近停靠的空间站，并损失 25% 信用点。Boss 有多个阶段和弹幕模式，留好脉冲与导弹。停靠后可在「佣兵」页雇佣僚机，在「勋章」页查看成就奖励。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== DEATH ============================== -->
+<div id="death" class="overlay hidden">
+  <div class="death-card panel-cut">
+    <div class="death-kicker">SIGNAL LOST <em>//</em> 舰船损毁</div>
+    <h2>凤凰坠落……但火种未熄</h2>
+    <p class="death-sub">紧急逃生舱已启动，救援拖船将你带回了最近的停靠港。</p>
+    <div class="death-info">
+      <div><span>重新部署地点</span><b id="death-station">曙光港 · 灰烬带</b></div>
+      <div><span>保险理赔扣款（25%）</span><b class="bad" id="death-lost">-0 CR</b></div>
+      <div><span>舰体与护盾</span><b>已全额整备 · 导弹补满</b></div>
+    </div>
+    <div class="death-actions">
+      <button class="btn btn-primary" id="btn-respawn">重新部署</button>
+      <button class="btn btn-ghost" id="btn-death-title">返回标题</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== ENDING ============================== -->
+<div id="ending" class="overlay hidden">
+  <div class="ending-card panel-cut">
+    <div class="ending-kicker">THE DAWN RISES <em>//</em> 永夜终结</div>
+    <h2>星火燎原</h2>
+    <p class="ending-en">A STORM OF EMBERS · GALAXY ON FIRE 2 REFORGED</p>
+    <p class="ending-text">虚空君主的旗舰在终焉之门化为光尘，虚空舰队全线溃退。联邦、商会与边陲的舰船重新点亮了十二片星域的航灯。老莫说，凤凰号的引擎声听起来比从前更亮了——因为你终于不再是一个人飞行。</p>
+    <div class="ending-stats" id="ending-stats"></div>
+    <div class="ending-reward">解锁奖励：旗舰「永恒」已入库 · 「虚空裂隙」无尽试炼已开放 · 虚空裂隙中每 5 波将出现首领</div>
+    <div class="ending-actions">
+      <button class="btn btn-primary" id="btn-ending-continue">继续自由航行</button>
+      <button class="btn btn-ghost" id="btn-ending-title">返回标题</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== MODAL ============================== -->
+<div id="modal" class="overlay hidden">
+  <div class="modal-card panel-cut">
+    <h3 id="modal-title">确认</h3>
+    <p id="modal-text"></p>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="modal-ok">确认</button>
+      <button class="btn btn-ghost" id="modal-cancel">取消</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/render.js"></script>
+<script src="js/r3-models.js"></script>
+<script src="js/render3d.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
