@@ -192,7 +192,7 @@
   </main>
   <footer class="title-foot">
     <span>v3.0 · WebGL2 真 3D · HDR 泛光 · 零依赖 · 自动存档</span>
-    <span class="tf-keys"><kbd>WASD</kbd> 推进 <kbd>鼠标</kbd> 瞄准 <kbd>左键</kbd> 主炮 <kbd>右键</kbd> 导弹 <kbd>Space</kbd> 脉冲 <kbd>C</kbd> 闪避 <kbd>Tab</kbd> 星图</span>
+    <span class="tf-keys"><kbd>鼠标</kbd> 滚转/俯仰 <kbd>W/S</kbd> 油门 <kbd>A/D</kbd> 滚转 <kbd>Shift</kbd> 加力 <kbd>左键</kbd> 主炮 <kbd>右键</kbd> 导弹 <kbd>Space</kbd> 脉冲</span>
   </footer>
 </div>
 
@@ -295,20 +295,27 @@
       <button class="btn btn-primary" id="btn-controls-close">明白了 <kbd>Esc</kbd></button>
     </div>
     <div class="controls-grid">
-      <div class="ctl"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>推进飞船（方向键同样可用）</span></div>
-      <div class="ctl"><kbd>鼠标</kbd><span>瞄准方向 · 炮塔自动指向准星</span></div>
-      <div class="ctl"><kbd>左键</kbd><span>发射主武器（按住连射）</span></div>
+      <div class="ctl"><kbd>鼠标</kbd><span><b>王牌飞行杆</b>：左右移动压坡度（滚转），上下移动抬头/俯冲</span></div>
+      <div class="ctl"><kbd>W</kbd><kbd>S</kbd><span>油门推进 / 减速制动（沿机头方向飞行）</span></div>
+      <div class="ctl"><kbd>A</kbd><kbd>D</kbd><span>左右滚转压坡度（方向键 ←→ 同样可用）</span></div>
+      <div class="ctl"><kbd>↑</kbd><kbd>↓</kbd><span>抬头 / 俯冲（与鼠标上下等价）</span></div>
+      <div class="ctl"><kbd>Q</kbd><kbd>E</kbd><span>方向舵微调偏航，用于精确瞄准</span></div>
+      <div class="ctl"><kbd>Shift</kbd><span>加力引擎：短时 2 倍以上高速</span></div>
+      <div class="ctl"><kbd>左键</kbd><span>发射主武器（按住连射，准星固定在屏幕中心）</span></div>
       <div class="ctl"><kbd>右键</kbd><span>发射追踪导弹（自动锁定目标）</span></div>
       <div class="ctl"><kbd>Space</kbd><span>相位脉冲：清除附近弹幕并震退敌舰</span></div>
+      <div class="ctl"><kbd>C</kbd><span>闪避机动：消耗加力能量短距冲刺并获得短暂无敌</span></div>
       <div class="ctl"><kbd>R</kbd><span>维修套件：立即修复 35% 装甲并回充护盾</span></div>
-      <div class="ctl"><kbd>Shift</kbd><span>加力引擎：短时高速推进</span>
-      <div class="ctl"><kbd>C</kbd><span>闪避机动：消耗加力能量短距冲刺并获得短暂无敌</span></div></div>
       <div class="ctl"><kbd>E</kbd><span>停靠空间站 / 与信标·星门互动</span></div>
       <div class="ctl"><kbd>Tab</kbd><kbd>M</kbd><span>打开星图，选择星域跃迁</span></div>
       <div class="ctl"><kbd>1</kbd>–<kbd>4</kbd><kbd>X</kbd><span>切换已拥有的主武器（滚轮也可）</span></div>
       <div class="ctl"><kbd>Esc</kbd><span>暂停 / 关闭菜单</span></div>
     </div>
     <div class="controls-cols">
+      <div>
+        <h3>飞行要领</h3>
+        <p><b>压坡度 + 拉杆</b>：按住鼠标右上/左上（或 <kbd>A</kbd>/<kbd>D</kbd>+<kbd>↑</kbd>）即可做王牌急速转弯；松开鼠标回到屏幕中央会自动改平。松开 <kbd>W</kbd> 进入惯性巡航，<kbd>S</kbd> 强力减速，<kbd>Shift</kbd> 加力冲刺。HUD 底部姿态仪显示坡度、油门状态与 G 值。</p>
+      </div>
       <div>
         <h3>怎么变强</h3>
         <p>完成任务与击落敌舰获得信用点和经验。停靠后在<b>船坞</b>购买新战舰、在<b>军械库</b>升级模块与主武器、在<b>市场</b>低买高卖、在<b>合同</b>板接取悬赏/货运/采购。每升一级全属性还会额外提升。</p>

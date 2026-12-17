@@ -1236,7 +1236,7 @@
     const s = (e.stats.size || 40) * 0.62;
     const yaw = YAW0 - p.angle;
     const pitch = -(p.pitch || 0);
-    const roll = -(p.roll || 0);
+    const roll = (p.roll || 0);
     const boost = clamp(e.boostVis || 0, 0, 1);
     const inv = (p.invuln || 0) > 0;
     const fl = inv ? (0.35 + 0.3 * Math.sin(t * 34)) : 0;
@@ -1370,18 +1370,18 @@
       fc.x = p ? p.pos.x : 0; fc.y = p ? (p.pos.z || 0) : 0; fc.z = p ? p.pos.y : -1200;
       fc.roll = 0; fc.turnVel = 0; fc.dist = 78;
     }
-    const ky = 1 - Math.exp(-6.2 * dt), kp = 1 - Math.exp(-4.6 * dt), kpos = 1 - Math.exp(-13 * dt);
+    const ky = 1 - Math.exp(-10.5 * dt), kp = 1 - Math.exp(-9.0 * dt), kpos = 1 - Math.exp(-13 * dt);
     fc.prevAngle = p.angle;
     const wrap = (d) => { while (d > PI) d -= TAU; while (d < -PI) d += TAU; return d; };
     const dy = wrap(p.angle - fc.yaw) * ky;
     fc.yaw = wrap(fc.yaw + dy);
     fc.turnVel += ((p.yawVel || 0) - fc.turnVel) * ky;
-    fc.pitch += ((p.pitch || 0) * 0.55 - fc.pitch) * kp;
+    fc.pitch += ((p.pitch || 0) * 0.9 - fc.pitch) * kp;
     fc.x += (p.pos.x - fc.x) * kpos;
     fc.y += ((p.pos.z || 0) - fc.y) * kpos;
     fc.z += (p.pos.y - fc.z) * kpos;
     fc.alt = p.pos.z || 0;
-    fc.roll += (-(p.roll || 0) * 0.42 - fc.roll) * (1 - Math.exp(-5 * dt));
+    fc.roll += ((p.roll || 0) * 0.78 - fc.roll) * (1 - Math.exp(-8 * dt));
     const boost = clamp(e.boostVis || 0, 0, 1);
     const slowK = e.slowmoT > 0 ? clamp(e.slowmoT / 1.2, 0, 1) : 0;
     const sz = e.stats.size || 40;
@@ -1733,6 +1733,50 @@
       }
     }
     if (p.dead) return;
+    // --- Ace Combat attitude gauge: bank scale, horizon bar, G / throttle ---
+    {
+      const bank = p.roll || 0;
+      const gy = H - 92;
+      const keys = e.keys || {};
+      const ab = !!e._boostingNow;
+      const mode = ab ? 'AB 加力' : (keys.KeyW ? 'MIL 推进' : (keys.KeyS ? 'BRK 减速' : 'COAST 惯性'));
+      const mcol = ab ? '#9fe8ff' : (keys.KeyW ? '#bfe8ff' : 'rgba(170,205,230,0.72)');
+      c.save(); c.translate(cx, gy);
+      // bank scale arc (fixed)
+      c.strokeStyle = 'rgba(150,210,240,0.28)'; c.lineWidth = 1.2;
+      c.beginPath(); c.arc(0, 0, 48, Math.PI * 1.22, Math.PI * 1.78); c.stroke();
+      for (let i = -3; i <= 3; i++) {
+        const aa = -Math.PI / 2 + i * 0.30;
+        const r0 = 48, r1 = i % 3 === 0 ? 40 : 44;
+        c.beginPath(); c.moveTo(Math.cos(aa) * r0, Math.sin(aa) * r0); c.lineTo(Math.cos(aa) * r1, Math.sin(aa) * r1); c.stroke();
+      }
+      // horizon bar rotates opposite to bank (world horizon relative to ship)
+      c.save(); c.rotate(-bank);
+      c.strokeStyle = 'rgba(170,225,255,0.55)'; c.lineWidth = 1.6;
+      c.beginPath(); c.moveTo(-60, 0); c.lineTo(-20, 0); c.moveTo(20, 0); c.lineTo(60, 0); c.stroke();
+      c.beginPath(); c.moveTo(-44, 0); c.lineTo(-44, 5); c.moveTo(44, 0); c.lineTo(44, 5); c.stroke();
+      c.restore();
+      // fixed ship symbol
+      c.strokeStyle = 'rgba(228,247,255,0.92)'; c.lineWidth = 2; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(-34, 6); c.lineTo(-11, 6); c.lineTo(0, -1); c.lineTo(11, 6); c.lineTo(34, 6); c.stroke();
+      c.fillStyle = 'rgba(228,247,255,0.95)'; c.beginPath(); c.arc(0, -2, 1.8, 0, TAU); c.fill();
+      // bank pointer
+      c.save(); c.rotate(bank);
+      c.strokeStyle = '#ffd47a'; c.shadowColor = '#ffcf70'; c.shadowBlur = 7; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(0, -52); c.lineTo(0, -42); c.stroke();
+      c.restore();
+      c.shadowBlur = 0; c.textAlign = 'center';
+      c.font = '600 10.5px Bahnschrift, "Microsoft YaHei", sans-serif';
+      c.fillStyle = 'rgba(205,236,255,0.86)';
+      c.fillText('BANK ' + (bank >= 0 ? '+' : '−') + Math.abs(Math.round(bank * 180 / PI)) + '°', 0, 24);
+      c.font = '700 11px Bahnschrift, "Microsoft YaHei", sans-serif';
+      c.fillStyle = mcol;
+      c.fillText(mode, 0, 42);
+      c.font = '600 10.5px Bahnschrift, "Microsoft YaHei", sans-serif';
+      c.fillStyle = (e.gLoad || 1) > 3.2 ? '#ffb35c' : 'rgba(255,214,130,0.85)';
+      c.fillText('G ' + (e.gLoad || 1).toFixed(1), 76, 8);
+      c.restore();
+    }
     // --- boss phase transition cinematic (letterbox + sweep banner + shock rings) ---
     const cb = e.bossCine;
     if (cb && cb.t < cb.dur) {

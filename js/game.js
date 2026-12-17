@@ -409,7 +409,7 @@
       this.heat = 0; this.overheated = false; this.shootCd = 0; this.missileCd = 0; this.pulseCd = 0; this.boostEnergy = 100;
       this.setupMarket();
       // player placement
-      this.player.pos.x = 0; this.player.pos.y = 560; this.player.pos.z = 0; this.player.vel.x = 0; this.player.vel.y = 0; this.player.vel.z = 0; this.player.angle = -Math.PI / 2; this.player.pitch = 0; this.player.roll = 0; this.player.yawVel = 0; this.player.pitchVel = 0; this.player.dead = false;
+      this.player.pos.x = 0; this.player.pos.y = 560; this.player.pos.z = 0; this.player.vel.x = 0; this.player.vel.y = 0; this.player.vel.z = 0; this.player.angle = -Math.PI / 2; this.player.pitch = 0; this.player.roll = 0; this.player.rollVel = 0; this.player.airSpeed = 0; this.player.yawVel = 0; this.player.pitchVel = 0; this.player.pitch = 0; this.player.dead = false;
       this.invuln = 1.4;
       this.cam.zoom = this.zoomBase(); this.cam.shake = 0;
       this.cam.x = 0; this.cam.y = 560 - 150;
@@ -1131,32 +1131,65 @@
     }
     updatePlayer(dt) {
       const p = this.player, st = this.stats, k = this.keys;
-      // virtual stick: mouse offset from screen centre
+      /* Ace Combat style flight stick
+       *  鼠标 X / A D / ← → : 滚转压坡度 (roll)
+       *  鼠标 Y / ↑ ↓       : 俯仰 (pitch)
+       *  Q / E               : 方向舵微调 (yaw trim)
+       *  W / S               : 油门推进 / 减速制动
+       *  Shift               : 加力引擎
+       * 压坡度 + 拉杆 = 急转；松开居中自动改平。
+       */
       const dz = 0.10;
       const shape = (v) => {
         const a = Math.abs(v);
         if (a <= dz) return 0;
         const n = Math.min(1, (a - dz) / (1 - dz));
-        return Math.sign(v) * Math.pow(n, 1.55);
+        return Math.sign(v) * Math.pow(n, 1.45);
       };
-      let sx = shape((this.mouse.x - this.W / 2) / (this.W * 0.5));
-      let sy = shape((this.mouse.y - this.H / 2) / (this.H * 0.5));
-      sx = clamp(sx + ((k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0)), -1, 1);
-      sy = clamp(sy + ((k.ArrowDown ? 1 : 0) - (k.ArrowUp ? 1 : 0)), -1, 1);
-      this.stick = { x: sx, y: sy };
-      // attitude: rate control, smoothed
-      const YAW_RATE = 2.1, PITCH_RATE = 1.4, PITCH_MAX = 0.62;
-      const yawT = sx * YAW_RATE, pitT = -sy * PITCH_RATE;
-      p.yawVel = (p.yawVel || 0) + (yawT - (p.yawVel || 0)) * (1 - Math.exp(-11 * dt));
-      p.pitchVel = (p.pitchVel || 0) + (pitT - (p.pitchVel || 0)) * (1 - Math.exp(-10 * dt));
-      if (Math.abs(p.yawVel) < 1e-4) p.yawVel = 0;
+      let sRoll = shape((this.mouse.x - this.W / 2) / (this.W * 0.5));
+      let sPitch = -shape((this.mouse.y - this.H / 2) / (this.H * 0.5));
+      sRoll = clamp(sRoll + ((k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0)) + ((k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0)), -1, 1);
+      sPitch = clamp(sPitch + ((k.ArrowUp ? 1 : 0) - (k.ArrowDown ? 1 : 0)), -1, 1);
+      const yawTrim = clamp((k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0), -1, 1);
+      this.stick = { x: sRoll, y: sPitch, yaw: yawTrim };
+
+      // ---- roll / bank ----
+      const ROLL_RATE = 2.7, ROLL_MAX = 1.42, PITCH_RATE = 1.5, PITCH_MAX = 0.85;
+      let rollT;
+      const pulling = sPitch > 0.15;
+      if (Math.abs(sRoll) < 0.06) {
+        // stick centred: wings auto-level assist (softer while pulling up so a banked turn holds its bank)
+        const lvl = pulling ? 0.4 : 2.1;
+        rollT = -clamp((p.roll || 0) * lvl, -1.55, 1.55);
+      } else {
+        rollT = sRoll * ROLL_RATE;
+      }
+      p.rollVel = (p.rollVel || 0) + (rollT - (p.rollVel || 0)) * (1 - Math.exp(-8 * dt));
+      if (Math.abs(p.rollVel) < 1e-4) p.rollVel = 0;
+      p.roll = (p.roll || 0) + p.rollVel * dt;
+      if (p.roll > ROLL_MAX) { p.roll = ROLL_MAX; if (p.rollVel > 0) p.rollVel = 0; }
+      if (p.roll < -ROLL_MAX) { p.roll = -ROLL_MAX; if (p.rollVel < 0) p.rollVel = 0; }
+
+      // ---- pitch ----
+      const pitT = sPitch * PITCH_RATE;
+      p.pitchVel = (p.pitchVel || 0) + (pitT - (p.pitchVel || 0)) * (1 - Math.exp(-9 * dt));
       if (Math.abs(p.pitchVel) < 1e-4) p.pitchVel = 0;
-      p.angle += p.yawVel * dt;
       p.pitch = clamp((p.pitch || 0) + p.pitchVel * dt, -PITCH_MAX, PITCH_MAX);
-      // thrust (ship-relative)
+      if (p.pitch >= PITCH_MAX && p.pitchVel > 0) p.pitchVel = 0;
+      if (p.pitch <= -PITCH_MAX && p.pitchVel < 0) p.pitchVel = 0;
+
+      // ---- coordinated turn: bank + pull turns the nose, rudder trims ----
+      const pull = Math.max(sPitch, 0);
+      const bankTurn = -Math.sin(p.roll || 0) * (0.34 + pull * 2.55);
+      const yawT = clamp(bankTurn - yawTrim * 0.85, -2.7, 2.7);
+      p.yawVel = (p.yawVel || 0) + (yawT - (p.yawVel || 0)) * (1 - Math.exp(-9 * dt));
+      if (Math.abs(p.yawVel) < 1e-4) p.yawVel = 0;
+      p.angle += p.yawVel * dt;
+      this.gLoad = clamp(1 + Math.abs(p.yawVel || 0) * 1.05 + Math.abs(p.pitchVel || 0) * 0.7, 1, 9);
+
+      // ---- throttle / afterburner (nose-directed flight) ----
       const fwd = this.noseDir();
-      const fIn = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0);
-      const strafe = clamp((k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), -1, 1);
+      const thrOn = !!k.KeyW, brake = !!k.KeyS;
       const boosting = (k.ShiftLeft || k.ShiftRight) && this.boostEnergy > 1;
       if (boosting && !this._wasBoosting) {
         this.ringAt(p.pos.x, p.pos.y, '#9fe8ff', 90, p.pos.z || 0);
@@ -1170,17 +1203,14 @@
       this._wasBoosting = boosting; this._boostingNow = boosting;
       if (boosting) this.boostEnergy = Math.max(0, this.boostEnergy - 32 * dt);
       else this.boostEnergy = Math.min(100, this.boostEnergy + 20 * dt);
-      const maxSp = st.speed * (boosting ? 2.15 : 1);
-      const right = { x: -Math.sin(p.angle), y: Math.cos(p.angle) };
-      const thr = fIn > 0 ? 1 : 0;
-      let dvx = fwd.x * maxSp * thr + right.x * strafe * maxSp * 0.5;
-      let dvy = fwd.y * maxSp * thr + right.y * strafe * maxSp * 0.5;
-      let dvz = fwd.z * maxSp * thr;
-      if (boosting && fIn <= 0) {
-        dvx = fwd.x * maxSp + right.x * strafe * maxSp * 0.5;
-        dvy = fwd.y * maxSp + right.y * strafe * maxSp * 0.5;
-        dvz = fwd.z * maxSp;
-      }
+      // airspeed: throttle sets target, nose directs the velocity vector (no strafing)
+      if (typeof p.airSpeed !== 'number') p.airSpeed = Math.hypot(p.vel.x, p.vel.y, p.vel.z);
+      let sp = p.airSpeed;
+      if (boosting) sp += (st.speed * 2.15 - sp) * (1 - Math.exp(-4.6 * dt));
+      else if (thrOn) sp += (st.speed - sp) * (1 - Math.exp(-3.6 * dt));
+      else if (brake) sp *= Math.exp(-4.2 * dt);
+      else sp *= Math.exp(-0.85 * dt);
+      p.airSpeed = sp;
       if ((this.dodgeT || 0) > 0) {
         this.dodgeT = Math.max(0, this.dodgeT - dt);
         const dk = this.dodgeT / 0.22;
@@ -1191,31 +1221,22 @@
           this.addParticle({ x: p.pos.x + rnd(-16, 16), y: p.pos.y + rnd(-16, 16), z: p.pos.z || 0, vx: -this.dodgeDir.x * 180 + rnd(-40, 40), vy: -this.dodgeDir.y * 180 + rnd(-40, 40), life: 0.3, size: rnd(2, 5), color: i ? '#9fe8ff' : '#ffffff', type: 'streak', layer: 'add', drag: 1.4, angle: da });
         }
         if (Math.random() < 0.5) this.addParticle({ x: p.pos.x, y: p.pos.y, z: p.pos.z || 0, vx: rnd(-30, 30), vy: rnd(-30, 30), life: 0.22, size: 22, color: '#7fe4ff', type: 'glow', layer: 'add', drag: 1.5 });
-      } else if (fIn < 0) {
-        const br = Math.exp(-5.5 * dt);
-        p.vel.x *= br; p.vel.y *= br; p.vel.z *= br;
-        p.vel.x += right.x * strafe * maxSp * 0.5 * (1 - br);
-        p.vel.y += right.y * strafe * maxSp * 0.5 * (1 - br);
-      } else if (fIn > 0 || boosting || strafe !== 0) {
-        const kk = 1 - Math.exp(-(boosting ? 6.4 : 4.4) * dt);
-        p.vel.x += (dvx - p.vel.x) * kk; p.vel.y += (dvy - p.vel.y) * kk; p.vel.z += (dvz - p.vel.z) * kk;
       } else {
-        const drag = Math.exp(-1.9 * dt);
-        p.vel.x *= drag; p.vel.y *= drag; p.vel.z *= drag;
+        const kk = 1 - Math.exp(-(boosting ? 11 : 9) * dt);
+        p.vel.x += (fwd.x * sp - p.vel.x) * kk;
+        p.vel.y += (fwd.y * sp - p.vel.y) * kk;
+        p.vel.z += (fwd.z * sp - p.vel.z) * kk;
       }
       p.pos.x += p.vel.x * dt; p.pos.y += p.vel.y * dt; p.pos.z = (p.pos.z || 0) + p.vel.z * dt;
       // altitude band
-      const ALT = 460;
+      const ALT = 680;
       if (p.pos.z > ALT) {
         p.pos.z = ALT; if (p.vel.z > 0) p.vel.z = 0;
-        if (p.pitch > 0.08) p.pitch = Math.max(0.08, p.pitch - 1.6 * dt);
+        if (p.pitch > 0.08) p.pitch = Math.max(0.08, p.pitch - 2.2 * dt);
       } else if (p.pos.z < -ALT) {
         p.pos.z = -ALT; if (p.vel.z < 0) p.vel.z = 0;
         if (p.pitch < -0.08) p.pitch = Math.min(-0.08, p.pitch + 1.6 * dt);
       }
-      // visual bank into turns
-      const rollT = clamp(-(p.yawVel || 0) * 0.36, -0.7, 0.7) + strafe * 0.22;
-      p.roll = (p.roll || 0) + (rollT - (p.roll || 0)) * (1 - Math.exp(-7 * dt));
       this.aimTarget = this.findAimTarget();
       // engine trail
       p.trailT -= dt;
